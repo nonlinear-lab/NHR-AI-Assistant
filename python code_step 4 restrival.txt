@@ -1,0 +1,38 @@
+import chromadb
+from chromadb.utils import embedding_functions
+
+# 1. Connect to your existing Database
+db_path = "./nhr_vectordb"
+client = chromadb.PersistentClient(path=db_path)
+ef = embedding_functions.SentenceTransformerEmbeddingFunction(model_name="all-MiniLM-L6-v2")
+collection = client.get_or_create_collection(name="nhr_v1", embedding_function=ef)
+
+def ask_nhr(question, n_results=3):
+    # 2. Search the database for the top 3 most relevant matches
+    results = collection.query(
+        query_texts=[question],
+        n_results=n_results
+    )
+
+    # 3. Format the output for the AI (and for you to read)
+    context_text = ""
+    sources = []
+
+    for i in range(len(results['documents'][0])):
+        doc = results['documents'][0][i]
+        meta = results['metadatas'][0][i]
+        
+        source_info = f"Vol {meta['vol']}, Chapter: {meta['chap']}"
+        sources.append(source_info)
+        context_text += f"\n---\nSOURCE: {source_info}\nTEXT: {doc}\n"
+
+    return context_text, sources
+
+# --- TEST IT OUT ---
+user_query = "What was the spirit of the first journey to Brazil?"
+context, citations = ask_nhr(user_query)
+
+print("\n--- RETRIEVED GUIDANCE ---")
+print(context)
+print("\n--- CITATIONS ---")
+print(set(citations)) # Shows unique sources

@@ -1,0 +1,7 @@
+# Ignore private data and massive DB files
+nhr_vectordb/
+cleaned_corpus/
+nhr_env/
+*.txt
+__pycache__/
+.DS_Store

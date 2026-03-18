@@ -1,0 +1,66 @@
+import chromadb
+from chromadb.utils import embedding_functions
+import requests
+import json
+
+# 1. Setup the Connection to your NHR Database
+DB_PATH = "./nhr_vectordb"
+client = chromadb.PersistentClient(path=DB_PATH)
+ef = embedding_functions.SentenceTransformerEmbeddingFunction(model_name="all-MiniLM-L6-v2")
+collection = client.get_or_create_collection(name="nhr_v1", embedding_function=ef)
+
+def call_local_llama(prompt):
+    """Talks to the Ollama engine we just verified"""
+    url = "http://localhost:11434/api/generate"
+    payload = {
+        "model": "llama3",
+        "prompt": prompt,
+        "stream": False
+    }
+    try:
+        response = requests.post(url, json=payload)
+        return response.json().get('response', "No response from model.")
+    except Exception as e:
+        return f"Error connecting to Ollama: {e}"
+
+def ask_nhr_ai(query):
+    # A. RETRIEVAL: Find the most relevant NHR text
+    # We ask for the top 4 chunks to give the AI enough context
+    results = collection.query(query_texts=[query], n_results=4)
+    
+    context = "\n\n".join(results['documents'][0])
+    # Extract unique sources for the citation
+    sources = list(set([f"Vol {m['vol']} - {m['chap']}" for m in results['metadatas'][0]]))
+
+    # B. PROMPT: The 'Revolutionary' Instructions
+    # We tell the AI exactly how to behave
+    full_prompt = f"""
+    You are an AI assistant specialized in the 'New Human Revolution' (NHR) by Daisaku Ikeda.
+    Use ONLY the provided excerpts below to answer the user's question. 
+    If the answer is not in the excerpts, say 'I cannot find specific guidance on this in the current database.'
+    
+    EXCERPTS FROM NHR:
+    {context}
+    
+    USER QUESTION: {query}
+    
+    YOUR RESPONSE (Include citations):
+    """
+
+    # C. GENERATION
+    print("\nThinking...")
+    answer = call_local_llama(full_prompt)
+    
+    print("-" * 30)
+    print(f"RESPONSE:\n{answer}")
+    print(f"\nSOURCES: {', '.join(sources)}")
+    print("-" * 30)
+
+# --- START THE CONVERSATION ---
+if __name__ == "__main__":
+    print("\n✨ NHR AI System Online")
+    while True:
+        user_input = input("\nAsk a question about NHR (or type 'exit'): ")
+        if user_input.lower() == 'exit':
+            break
+        ask_nhr_ai(user_input)

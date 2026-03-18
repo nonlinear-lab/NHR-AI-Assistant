@@ -1,0 +1,52 @@
+import os
+import re
+
+def clean_nhr_corpus(input_folder):
+    # Set up output folder for the "pure" corpus
+    output_folder = os.path.join(input_folder, "cleaned_corpus")
+    if not os.path.exists(output_folder):
+        os.makedirs(output_folder)
+
+    # Regex patterns to remove specific noise added by the scraper
+    # Removes the "Title:", "Source:", and the "---" separator lines
+    noise_patterns = [
+        r"^Title:.*$",
+        r"^Source:.*$",
+        r"^-{10,}.*$"
+    ]
+    
+    print(f"Cleaning files in: {input_folder}")
+
+    for filename in os.listdir(input_folder):
+        if filename.endswith(".txt"):
+            input_path = os.path.join(input_folder, filename)
+            output_path = os.path.join(output_folder, filename)
+            
+            with open(input_path, 'r', encoding='utf-8') as f:
+                content = f.read()
+
+            # 1. Remove Scraper Metadata
+            for pattern in noise_patterns:
+                content = re.sub(pattern, "", content, flags=re.MULTILINE)
+
+            # 2. Normalize Whitespace
+            # Convert multiple newlines into single ones and strip leading/trailing space
+            content = re.sub(r'\n\s*\n', '\n', content)
+            content = content.strip()
+
+            # 3. Linguistic Normalization (Optional but recommended for LLMs)
+            # Replace full-width spaces (Japanese space) with standard spaces
+            content = content.replace('\u3000', ' ')
+            
+            # Remove any residual HTML/Javascript if the scraper caught menu items
+            content = re.sub(r'<[^>]+>', '', content)
+
+            with open(output_path, 'w', encoding='utf-8') as f:
+                f.write(content)
+            
+            print(f"Processed: {filename}")
+
+if __name__ == "__main__":
+    # Path provided by user
+    path = r"C:\Users\User\Desktop\Human revolution\new human revolution\New_Human_Revolution_Chapters"
+    clean_nhr_corpus(path)

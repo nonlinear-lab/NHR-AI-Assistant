@@ -1,0 +1,44 @@
+import os
+import chromadb
+from chromadb.utils import embedding_functions
+import re
+
+# 1. Configuration
+CORPUS_PATH = r"C:\Users\User\Desktop\Human revolution\new human revolution\New_Human_Revolution_Chapters\cleaned_corpus"
+DB_PATH = "./nhr_vectordb"
+
+def run_indexing():
+    # Connect to the DB (Clean environment = No errors!)
+    client = chromadb.PersistentClient(path=DB_PATH)
+    
+    # Load the Brain
+    ef = embedding_functions.SentenceTransformerEmbeddingFunction(model_name="all-MiniLM-L6-v2")
+    collection = client.get_or_create_collection(name="nhr_v1", embedding_function=ef)
+
+    print(f"🚀 Starting Indexing from: {CORPUS_PATH}")
+    
+    files = [f for f in os.listdir(CORPUS_PATH) if f.endswith(".txt")]
+    
+    for filename in files:
+        with open(os.path.join(CORPUS_PATH, filename), 'r', encoding='utf-8') as f:
+            content = f.read()
+            
+            # Metadata
+            vol_match = re.search(r'Vol(\d+)', filename, re.IGNORECASE)
+            v = vol_match.group(1) if vol_match else "0"
+
+            # Chunking
+            chunks = [content[i:i+1000] for i in range(0, len(content), 1000)]
+            
+            # Upload
+            collection.add(
+                documents=chunks,
+                metadatas=[{"vol": v, "chap": filename}] * len(chunks),
+                ids=[f"{filename}_{idx}" for idx in range(len(chunks))]
+            )
+            print(f"✅ Indexed: {filename}")
+
+    print("\n🎉 SUCCESS! Your NHR Database is built.")
+
+if __name__ == "__main__":
+    run_indexing()
