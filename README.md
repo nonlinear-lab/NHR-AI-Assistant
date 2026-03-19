@@ -1,6 +1,6 @@
 # NHR AI Revolution 🚀
 
-An AI-powered researcher for the *New Human Revolution* series.
+An AI-powered researcher for the NHR corpus.
 
 ## 🚀 How to use
 1. **Download Ollama** and run `ollama run llama3`.
